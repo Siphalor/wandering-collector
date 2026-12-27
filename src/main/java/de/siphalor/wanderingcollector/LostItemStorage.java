@@ -17,29 +17,29 @@
 
 package de.siphalor.wanderingcollector;
 
-import net.fabricmc.fabric.api.util.NbtType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Random;
+import net.fabricmc.fabric.api.util.NbtType;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
 
 public class LostItemStorage {
 	private static final Random RANDOM = new Random();
 	private final List<ItemStack> stacks = new ArrayList<>();
 
-	public void read(NbtCompound parentNbt) {
+	public void read(CompoundTag parentNbt) {
 		stacks.clear();
 
 		if (parentNbt.contains(WanderingCollector.LOST_STACKS_KEY)) {
 			if (parentNbt.contains(WanderingCollector.LOST_STACKS_KEY, NbtType.LIST)) {
 				readStacksFrom(parentNbt, WanderingCollector.LOST_STACKS_KEY);
 			} else if (parentNbt.contains(WanderingCollector.LOST_STACKS_KEY, NbtType.COMPOUND)) {
-				NbtCompound ownNbt = parentNbt.getCompound(WanderingCollector.LOST_STACKS_KEY);
+				CompoundTag ownNbt = parentNbt.getCompound(WanderingCollector.LOST_STACKS_KEY);
 				if (ownNbt.contains(WanderingCollector.LOST_STACKS_KEY, NbtType.LIST)) {
 					readStacksFrom(ownNbt, "Stacks");
 				}
@@ -47,26 +47,26 @@ public class LostItemStorage {
 		}
 	}
 
-	private void readStacksFrom(NbtCompound parentNbt, String key) {
-		NbtList listNbt = parentNbt.getList(key, NbtType.COMPOUND);
-		for (NbtElement stackNbt : listNbt) {
-			if (stackNbt instanceof NbtCompound) {
-				stacks.add(ItemStack.fromNbt((NbtCompound) stackNbt));
+	private void readStacksFrom(CompoundTag parentNbt, String key) {
+		ListTag listNbt = parentNbt.getList(key, NbtType.COMPOUND);
+		for (Tag stackNbt : listNbt) {
+			if (stackNbt instanceof CompoundTag) {
+				stacks.add(ItemStack.of((CompoundTag) stackNbt));
 			}
 		}
 	}
 
-	public void write(NbtCompound parentNbt) {
+	public void write(CompoundTag parentNbt) {
 		if (stacks.isEmpty()) {
 			return;
 		}
 
-		NbtCompound ownNbt = new NbtCompound();
+		CompoundTag ownNbt = new CompoundTag();
 		parentNbt.put(WanderingCollector.LOST_STACKS_KEY, ownNbt);
 
-		NbtList listNbt = new NbtList();
+		ListTag listNbt = new ListTag();
 		for (ItemStack stack : stacks) {
-			listNbt.add(stack.writeNbt(new NbtCompound()));
+			listNbt.add(stack.save(new CompoundTag()));
 		}
 		ownNbt.put("Stacks", listNbt);
 	}
@@ -76,11 +76,11 @@ public class LostItemStorage {
 	}
 
 	public void add(ItemStack newStack) {
-		if (WCConfig.combineLostStacks && tryCombine(newStack)) {
+		if (WanderingCollector.config.combineLostStacks && tryCombine(newStack)) {
 			return;
 		}
 
-		if (stacks.size() >= WCConfig.maxLostStackAmount) {
+		if (stacks.size() >= WanderingCollector.config.maxLostStackAmount) {
 			stacks.remove(0);
 		}
 		stacks.add(newStack);
@@ -91,9 +91,9 @@ public class LostItemStorage {
 		int space = 0;
 		List<ItemStack> equalStacks = new ArrayList<>();
 		for (ItemStack stack : stacks) {
-			if (ItemStack.canCombine(stack, newStack)) {
+			if (ItemStack.isSameItemSameTags(stack, newStack)) {
 				equalStacks.add(stack);
-				space += stack.getMaxCount() - stack.getCount();
+				space += stack.getMaxStackSize() - stack.getCount();
 
 				if (space >= requiredSpace) {
 					break;
@@ -106,8 +106,8 @@ public class LostItemStorage {
 		}
 
 		for (ItemStack equalStack : equalStacks) {
-			int move = Math.min(equalStack.getMaxCount() - equalStack.getCount(), requiredSpace);
-			equalStack.increment(move);
+			int move = Math.min(equalStack.getMaxStackSize() - equalStack.getCount(), requiredSpace);
+			equalStack.grow(move);
 			requiredSpace -= move;
 			if (requiredSpace <= 0) {
 				break;
@@ -119,7 +119,7 @@ public class LostItemStorage {
 	public Collection<ItemStack> poll(int stackCount) {
 		stackCount = Math.min(stackCount, stacks.size());
 		List<ItemStack> result = new ArrayList<>(stackCount);
-		switch (WCConfig.offerCreation) {
+		switch (WanderingCollector.config.offerCreation) {
 			case NEWEST: {
 				List<ItemStack> range = stacks.subList(stacks.size() - stackCount, stacks.size());
 				result.addAll(range);
@@ -136,8 +136,8 @@ public class LostItemStorage {
 				for (int i = 0; i < stackCount; i++) {
 					int randIndex = RANDOM.nextInt(stacks.size());
 					ItemStack stack = stacks.get(randIndex);
-					if (stack.getCount() > stack.getMaxCount()) {
-						result.add(stack.split(stack.getMaxCount()));
+					if (stack.getCount() > stack.getMaxStackSize()) {
+						result.add(stack.split(stack.getMaxStackSize()));
 					} else {
 						result.add(stack);
 						stacks.remove(randIndex);

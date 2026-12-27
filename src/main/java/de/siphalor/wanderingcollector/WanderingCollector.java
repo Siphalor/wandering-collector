@@ -17,20 +17,32 @@
 
 package de.siphalor.wanderingcollector;
 
+import de.siphalor.tweed5.coat.bridge.api.TweedCoatBridgeExtension;
+import de.siphalor.tweed5.commentloaderextension.api.CommentLoaderExtension;
+import de.siphalor.tweed5.core.api.container.ConfigContainer;
+import de.siphalor.tweed5.fabric.helper.api.FabricConfigCommentLoader;
+import de.siphalor.tweed5.fabric.helper.api.FabricConfigContainerHelper;
+import de.siphalor.tweed5.serde.hjson.HjsonCommentType;
+import de.siphalor.tweed5.serde.hjson.HjsonSerde;
+import de.siphalor.tweed5.serde.hjson.HjsonWriter;
+import de.siphalor.tweed5.weaver.pojo.api.TweedPojoWeaver;
+import de.siphalor.wanderingcollector.util.ConfigRegistryConstraint;
 import de.siphalor.wanderingcollector.util.IItemEntity;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
+import java.util.UUID;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.Item;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
+import net.fabricmc.loader.api.FabricLoader;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.util.UUID;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 
 public class WanderingCollector implements ModInitializer {
 
@@ -39,37 +51,63 @@ public class WanderingCollector implements ModInitializer {
     public static final String MOD_ID = "wandering_collector";
     public static final String MOD_NAME = "Wandering Collector";
 
+	public static FabricConfigContainerHelper<WCConfig> configHelper;
+	public static WCConfig config = new WCConfig();
+
     public static final String LOST_STACKS_KEY = MOD_ID + ":" + "lost_stacks";
     public static final String PLAYER_SPECIFIC_TRADES = MOD_ID + ":" + "player_specific_trades";
 
-	public static final TagKey<Item> DENY_TAG = TagKey.of(RegistryKeys.ITEM, new Identifier(MOD_ID, "deny"));
+	public static final TagKey<Item> DENY_TAG = TagKey.create(Registries.ITEM, new ResourceLocation(MOD_ID, "deny"));
 
 	@Override
     public void onInitialize() {
+		TweedPojoWeaver<WCConfig> weaver = TweedPojoWeaver.forClass(WCConfig.class)
+				.withExtension(CommentLoaderExtension.class);
+		if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
+			weaver.withExtension(TweedCoatBridgeExtension.class);
+		}
+		ConfigContainer<WCConfig> container = weaver.weave();
+		FabricConfigCommentLoader.builder()
+				.configContainer(container)
+				.modId(MOD_ID)
+				.prefix(MOD_ID + ".config")
+				.suffix(".description")
+				.build()
+				.loadCommentsFromLanguageFile("en_us");
+		container.initialize();
+		configHelper = FabricConfigContainerHelper.create(container,
+				new HjsonSerde(new HjsonWriter.Options().multilineCommentType(HjsonCommentType.SLASHES)), MOD_ID);
+		ConfigRegistryConstraint.deferRegistryLookup = true;
+		try {
+			config = configHelper.readConfigInConfigDirectory();
+		} finally {
+			ConfigRegistryConstraint.deferRegistryLookup = false;
+		}
+		configHelper.writeConfigInConfigDirectory(config);
     }
 
-    public static void log(Level level, String message){
-        LOGGER.log(level, "["+MOD_NAME+"] " + message);
+	public static void log(Level level, String message){
+        LOGGER.log(level, "[{}] {}", MOD_NAME, message);
     }
 
 
 	public static void addStackToThrower(ItemEntity item) {
-		if (item.getStack().isIn(DENY_TAG)) {
+		if (config.maxLostStackAmount <= 0 || item.getItem().is(DENY_TAG)) {
 			return;
 		}
 
 		Entity theFormerOwner = null;
-		if (WCConfig.includeDroppedStacks) {
+		if (config.includeDroppedStacks) {
 			theFormerOwner = item.getOwner();
 		}
 		if (theFormerOwner == null && item instanceof IItemEntity) {
 			UUID ownerUuid = ((IItemEntity) item).wanderingCollector$getFormerOwner();
             if (ownerUuid != null) {
-                theFormerOwner = item.getWorld().getPlayerByUuid(ownerUuid);
+                theFormerOwner = item.level().getPlayerByUUID(ownerUuid);
             }
 		}
 		if (theFormerOwner instanceof IServerPlayerEntity) {
-            ((IServerPlayerEntity) theFormerOwner).wandering_collector$getLostItemStorage().add(item.getStack());
+            ((IServerPlayerEntity) theFormerOwner).wandering_collector$getLostItemStorage().add(item.getItem());
 		}
 	}
 }

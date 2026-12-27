@@ -19,13 +19,6 @@ package de.siphalor.wanderingcollector.mixin;
 
 import de.siphalor.wanderingcollector.util.IMerchantInventory;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ScreenHandlerType;
-import net.minecraft.village.Merchant;
-import net.minecraft.village.MerchantInventory;
-import net.minecraft.village.TradeOfferList;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,25 +28,33 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(MerchantScreenHandler.class)
-public abstract class MixinMerchantScreenHandler extends ScreenHandler {
-	@Shadow @Final private MerchantInventory merchantInventory;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.MerchantContainer;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffers;
 
-	@Shadow @Final private Merchant merchant;
+@Mixin(MerchantMenu.class)
+public abstract class MixinMerchantScreenHandler extends AbstractContainerMenu {
+	@Shadow @Final private MerchantContainer tradeContainer;
 
-	protected MixinMerchantScreenHandler(@Nullable ScreenHandlerType<?> type, int syncId) {
+	@Shadow @Final private Merchant trader;
+
+	protected MixinMerchantScreenHandler(@Nullable MenuType<?> type, int syncId) {
 		super(type, syncId);
 	}
 
-	@Inject(method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/village/Merchant;)V", at = @At("RETURN"))
-	public void onInit(int syncId, PlayerInventory playerInventory, Merchant merchant, CallbackInfo callbackInfo) {
-		((IMerchantInventory) merchantInventory).wandering_collector$setPlayer(playerInventory.player);
+	@Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/trading/Merchant;)V", at = @At("RETURN"))
+	public void onInit(int syncId, Inventory playerInventory, Merchant merchant, CallbackInfo callbackInfo) {
+		((IMerchantInventory) tradeContainer).wandering_collector$setPlayer(playerInventory.player);
 	}
 
-	@Inject(method = "getRecipes", at = @At("HEAD"), cancellable = true)
-	public void getOffersInject(CallbackInfoReturnable<TradeOfferList> cir) {
-		if (merchant instanceof IWanderingTraderEntity) {
-			cir.setReturnValue(((IWanderingTraderEntity) merchant).wandering_collector$getOffers(merchant.getCustomer()));
+	@Inject(method = "getOffers", at = @At("HEAD"), cancellable = true)
+	public void getOffersInject(CallbackInfoReturnable<MerchantOffers> cir) {
+		if (trader instanceof IWanderingTraderEntity) {
+			cir.setReturnValue(((IWanderingTraderEntity) trader).wandering_collector$getOffers(trader.getTradingPlayer()));
 		}
 	}
 }

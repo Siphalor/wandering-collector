@@ -21,13 +21,6 @@ import com.mojang.authlib.GameProfile;
 import de.siphalor.wanderingcollector.LostItemStorage;
 import de.siphalor.wanderingcollector.util.IItemEntity;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -36,39 +29,47 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
-@Mixin(ServerPlayerEntity.class)
-public abstract class MixinServerPlayerEntity extends PlayerEntity implements IServerPlayerEntity {
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+@Mixin(ServerPlayer.class)
+public abstract class MixinServerPlayerEntity extends Player implements IServerPlayerEntity {
 	@Unique
 	private LostItemStorage lostItemStorage = new LostItemStorage();
 
-	public MixinServerPlayerEntity(World world, BlockPos blockPos, float f, GameProfile gameProfile) {
+	public MixinServerPlayerEntity(Level world, BlockPos blockPos, float f, GameProfile gameProfile) {
 		super(world, blockPos, f, gameProfile);
 	}
 
 
 	@Inject(
-			method = "dropItem",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z"),
+			method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"),
 			locals = LocalCapture.CAPTURE_FAILHARD
 	)
-	public void onItemDropped(ItemStack itemStack, boolean thrownRandomly, boolean retainOwnership, CallbackInfoReturnable<ItemStack> cir, ItemEntity itemEntity) {
+	public void onItemDropped(ItemStack itemStack, boolean thrownRandomly, boolean retainOwnership, CallbackInfoReturnable<ItemEntity> cir, ItemEntity itemEntity) {
 		if (!retainOwnership) {
-			((IItemEntity) itemEntity).wanderingCollector$setFormerOwner(getUuid());
+			((IItemEntity) itemEntity).wanderingCollector$setFormerOwner(getUUID());
 		}
 	}
 
-	@Inject(method = "copyFrom", at = @At("RETURN"))
-	public void copyFromInject(ServerPlayerEntity other, boolean alive, CallbackInfo callbackInfo) {
+	@Inject(method = "restoreFrom", at = @At("RETURN"))
+	public void copyFromInject(ServerPlayer other, boolean alive, CallbackInfo callbackInfo) {
 		lostItemStorage = ((IServerPlayerEntity) other).wandering_collector$getLostItemStorage();
 	}
 
-	@Inject(method = "readCustomDataFromNbt", at = @At("RETURN"))
-	public void readCustomDataFromTagInject(NbtCompound tag, CallbackInfo callbackInfo) {
+	@Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
+	public void readCustomDataFromTagInject(CompoundTag tag, CallbackInfo callbackInfo) {
 		lostItemStorage.read(tag);
 	}
 
-	@Inject(method = "writeCustomDataToNbt", at = @At("RETURN"))
-	public void writeCustomDataToTagInject(NbtCompound tag, CallbackInfo callbackInfo) {
+	@Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
+	public void writeCustomDataToTagInject(CompoundTag tag, CallbackInfo callbackInfo) {
 		lostItemStorage.write(tag);
 	}
 

@@ -17,63 +17,38 @@
 
 package de.siphalor.wanderingcollector.util;
 
-import com.google.common.collect.ImmutableList;
-import com.mojang.datafixers.util.Pair;
-import de.siphalor.tweed4.config.constraints.AnnotationConstraint;
-import de.siphalor.wanderingcollector.WanderingCollector;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.InvalidIdentifierException;
-import org.apache.logging.log4j.Level;
-
+import de.siphalor.tweed5.construct.api.TweedConstruct;
+import de.siphalor.tweed5.core.api.entry.ConfigEntry;
+import de.siphalor.tweed5.defaultextensions.validation.api.result.ValidationIssue;
+import de.siphalor.tweed5.defaultextensions.validation.api.result.ValidationIssueLevel;
+import de.siphalor.tweed5.defaultextensions.validation.api.result.ValidationResult;
+import de.siphalor.tweed5.weaver.pojoext.validation.api.validators.WeavableConfigEntryValidator;
 import java.util.Collections;
 
-public class ConfigRegistryConstraint<T> implements AnnotationConstraint<String> {
-	private Registry<T> registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 
-	@SuppressWarnings("unused")
+public class ConfigRegistryConstraint implements WeavableConfigEntryValidator {
+	public static boolean deferRegistryLookup;
+
+	@TweedConstruct(WeavableConfigEntryValidator.class)
 	public ConfigRegistryConstraint() {
-		this(null);
-	}
-
-	public ConfigRegistryConstraint(Registry<T> registry) {
-		this.registry = registry;
-	}
-
-	private Identifier getRegistryId() {
-		//noinspection unchecked,rawtypes
-		return ((Registry) Registries.REGISTRIES).getId(registry);
 	}
 
 	@Override
-	public Result<String> apply(String value) {
-		try {
-			Identifier id = new Identifier(value);
-			if (!registry.containsId(id)) {
-				return new Result<>(false, null, ImmutableList.of(
-						Pair.of(Severity.WARN, "No such object in registry " + getRegistryId() + ": " + value)
-				));
-			}
-			return new Result<>(true, value, Collections.emptyList());
-		} catch (InvalidIdentifierException e) {
-			return new Result<>(false, null, ImmutableList.of(
-					Pair.of(Severity.ERROR, "Failed to parse identifier: " + e)
+	public <T> ValidationResult<T> validate(ConfigEntry<T> entry, T value) {
+		ResourceLocation id = value instanceof String ? ResourceLocation.tryParse((String) value) : null;
+		if (id == null || id.equals(new ResourceLocation("minecraft:air"))
+				|| (!deferRegistryLookup && !BuiltInRegistries.ITEM.containsKey(id))) {
+			return ValidationResult.withIssues(value, Collections.singletonList(
+					new ValidationIssue("Must be an existing non-air item identifier: " + value, ValidationIssueLevel.ERROR)
 			));
 		}
+		return ValidationResult.ok(value);
 	}
 
 	@Override
-	public String getDescription() {
-		return "Must be a valid identifier and be present in the following registry: " + getRegistryId();
-	}
-
-	@Override
-	public void fromAnnotationParam(String param, Class<?> valueType) {
-		//noinspection unchecked
-		this.registry = (Registry<T>) Registries.REGISTRIES.get(Identifier.tryParse(param));
-		if (this.registry == null) {
-			WanderingCollector.log(Level.WARN, "Unknown config registry in constraint: " + param);
-		}
+	public <T> String description(ConfigEntry<T> entry) {
+		return "Must be an existing non-air item identifier.";
 	}
 }

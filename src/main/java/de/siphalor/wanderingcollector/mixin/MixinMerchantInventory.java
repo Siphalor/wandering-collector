@@ -19,27 +19,28 @@ package de.siphalor.wanderingcollector.mixin;
 
 import de.siphalor.wanderingcollector.util.IMerchantInventory;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.village.Merchant;
-import net.minecraft.village.MerchantInventory;
-import net.minecraft.village.TradeOfferList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-@Mixin(MerchantInventory.class)
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.MerchantContainer;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffers;
+
+@Mixin(MerchantContainer.class)
 public class MixinMerchantInventory implements IMerchantInventory {
 	@Unique
-	private PlayerEntity player;
+	private Player player;
 
 	@Override
-	public void wandering_collector$setPlayer(PlayerEntity player) {
+	public void wandering_collector$setPlayer(Player player) {
 		this.player = player;
 	}
 
-	@Redirect(method = "updateOffers", at = @At(value = "INVOKE", target = "Lnet/minecraft/village/Merchant;getOffers()Lnet/minecraft/village/TradeOfferList;"))
-	public TradeOfferList getOffersRedirect(Merchant merchant) {
+	@Redirect(method = "updateSellItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/trading/Merchant;getOffers()Lnet/minecraft/world/item/trading/MerchantOffers;"))
+	public MerchantOffers getOffersRedirect(Merchant merchant) {
 		if (merchant instanceof IWanderingTraderEntity) {
 			return ((IWanderingTraderEntity) merchant).wandering_collector$getOffers(player);
 		}

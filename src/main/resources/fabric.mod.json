@@ -22,14 +22,26 @@
 		],
 		"client": [],
 		"server": [],
-		"tweed4:config": [
-			"de.siphalor.wanderingcollector.WCConfig"
+		"modmenu": [
+			"de.siphalor.wanderingcollector.client.WCModMenu"
 		]
 	},
 	"mixins": [
 		"wandering_collector.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=0.4.0"
+		"fabricloader": ">=0.20.1",
+		"coat": "*",
+		"fabric-api-base": "*",
+		"fabric-networking-api-v1": "*",
+		"fabric-registry-sync-v0": "*",
+		"tweed5_bundle": ">=0.9.0",
+		"tweed5_bundle_pojo_weaving": ">=0.9.0",
+		"tweed5_coat_bridge": ">=0.9.0+mc1.20.6",
+		"tweed5_comment_loader_extension": ">=0.9.0",
+		"tweed5_fabric_helper": ">=0.9.0+mc1.20.6",
+		"tweed5_serde_gson": ">=0.9.0",
+		"tweed5_serde_hjson": ">=0.9.0",
+		"java": ">=17"
 	}
 }

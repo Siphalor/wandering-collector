@@ -17,75 +17,64 @@
 
 package de.siphalor.wanderingcollector;
 
-import com.google.common.base.CaseFormat;
-import de.siphalor.tweed4.annotated.AConfigBackground;
-import de.siphalor.tweed4.annotated.AConfigConstraint;
-import de.siphalor.tweed4.annotated.AConfigEntry;
-import de.siphalor.tweed4.annotated.ATweedConfig;
-import de.siphalor.tweed4.config.ConfigEnvironment;
-import de.siphalor.tweed4.config.ConfigScope;
-import de.siphalor.tweed4.config.constraints.RangeConstraint;
+import de.siphalor.tweed5.coat.bridge.api.TweedCoatAttributes;
+import de.siphalor.tweed5.fabric.helper.api.DefaultTweedMinecraftWeaving;
+import de.siphalor.tweed5.weaver.pojo.api.annotation.CompoundWeaving;
+import de.siphalor.tweed5.weaver.pojoext.attributes.api.Attribute;
+import de.siphalor.tweed5.weaver.pojoext.validation.api.Validator;
+import de.siphalor.tweed5.weaver.pojoext.validation.api.validators.WeavableNumberRangeValidator;
 import de.siphalor.wanderingcollector.util.ConfigRegistryConstraint;
 import de.siphalor.wanderingcollector.util.Utils;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
+import java.util.Random;
 import org.apache.logging.log4j.Level;
 
-import java.util.Random;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
-@ATweedConfig(file = WanderingCollector.MOD_ID, scope = ConfigScope.SMALLEST, environment = ConfigEnvironment.UNIVERSAL, casing = CaseFormat.LOWER_HYPHEN, tailors = "tweed4:coat")
-@AConfigBackground("minecraft:textures/block/blue_concrete_powder.png")
+@DefaultTweedMinecraftWeaving
+@CompoundWeaving(namingFormat = "kebab_case")
+@Attribute(key = TweedCoatAttributes.BACKGROUND_TEXTURE, value = "textures/block/blue_concrete_powder.png")
 public class WCConfig {
 	private static final Random random = new Random();
 
-	public static boolean includeDroppedStacks = false;
+	public boolean includeDroppedStacks = false;
 
-	@AConfigEntry(
-			constraints = @AConfigConstraint(value = RangeConstraint.class, param = "0..")
-	)
-	public static int maxLostStackAmount = 64;
+	@Validator(value = WeavableNumberRangeValidator.class, config = "0=..")
+	public int maxLostStackAmount = 64;
 
-	public static LostItemStorage.PollMode offerCreation = LostItemStorage.PollMode.RANDOM;
+	public LostItemStorage.PollMode offerCreation = LostItemStorage.PollMode.RANDOM;
 
-	public static boolean combineLostStacks = true;
+	public boolean combineLostStacks = true;
 
-	@AConfigEntry(
-			constraints = @AConfigConstraint(value = RangeConstraint.class, param = "0..")
-	)
-	public static int buyBackTrades = 2;
+	@Validator(value = WeavableNumberRangeValidator.class, config = "0=..")
+	public int buyBackTrades = 2;
 
-	public static PriceDefinition defaultPrices;
+	public PriceDefinition defaultPrices = new PriceDefinition();
 
-	@AConfigBackground("minecraft:textures/block/green_terracotta.png")
+	@CompoundWeaving(namingFormat = "kebab_case")
+	@Attribute(key = TweedCoatAttributes.BACKGROUND_TEXTURE, value = "textures/block/green_terracotta.png")
 	public static class PriceDefinition {
-		@AConfigEntry(
-				constraints = @AConfigConstraint(value = RangeConstraint.class, param = "1..64")
-		)
+		@Validator(value = WeavableNumberRangeValidator.class, config = "1=..=64")
 		public int minPrice = 32;
 
-		@AConfigEntry(
-				constraints = @AConfigConstraint(value = RangeConstraint.class, param = "1..64")
-		)
+		@Validator(value = WeavableNumberRangeValidator.class, config = "1=..=64")
 		public int maxPrice = 64;
 
-		@AConfigEntry(
-				constraints = @AConfigConstraint(value = ConfigRegistryConstraint.class, param = "minecraft:item")
-		)
+		@Validator(ConfigRegistryConstraint.class)
 		public String priceItem = "minecraft:emerald";
 
 		public boolean scalePriceWithCount = true;
 
-		@AConfigEntry(
-				constraints = @AConfigConstraint(value = RangeConstraint.class, param = "0..1")
-		)
+		@Validator(value = WeavableNumberRangeValidator.class, config = "0=..=1")
 		public float minPriceScale = 0.3f;
 
 		public ItemStack getPriceStack(ItemStack forStack) {
-			Item priceItem = Registries.ITEM.get(new Identifier(this.priceItem));
+			ResourceLocation id = ResourceLocation.tryParse(this.priceItem);
+			Item priceItem = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
 			if (priceItem == Items.AIR) {
 				WanderingCollector.log(Level.WARN, "Unknown price item \"" + this.priceItem + "\", defaulting to minecraft:emerald");
 				priceItem = Items.EMERALD;
@@ -94,7 +83,7 @@ public class WCConfig {
 
 			int count = Utils.randInclusive(random, this.minPrice, this.maxPrice);
 			if (scalePriceWithCount) {
-				count = MathHelper.ceil(count * (minPriceScale + (1 - minPriceScale) * forStack.getCount() / forStack.getMaxCount()));
+				count = Mth.ceil(count * (minPriceScale + (1 - minPriceScale) * forStack.getCount() / forStack.getMaxStackSize()));
 			}
 			result.setCount(count);
 			return result;

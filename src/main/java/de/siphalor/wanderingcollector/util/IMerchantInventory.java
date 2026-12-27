@@ -17,8 +17,8 @@
 
 package de.siphalor.wanderingcollector.util;
 
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 
 public interface IMerchantInventory {
-	void wandering_collector$setPlayer(PlayerEntity playerEntity);
+	void wandering_collector$setPlayer(Player playerEntity);
 }

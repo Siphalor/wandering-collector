@@ -19,12 +19,7 @@ package de.siphalor.wanderingcollector.mixin;
 
 import de.siphalor.wanderingcollector.WanderingCollector;
 import de.siphalor.wanderingcollector.util.IItemEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.world.World;
+import java.util.UUID;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,7 +27,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.Level;
 
 @Mixin(ItemEntity.class)
 public abstract class MixinItemEntity extends Entity implements IItemEntity {
@@ -42,7 +42,7 @@ public abstract class MixinItemEntity extends Entity implements IItemEntity {
 	@Unique
 	private UUID formerOwner;
 
-	public MixinItemEntity(EntityType<?> type, World world) {
+	public MixinItemEntity(EntityType<?> type, Level world) {
 		super(type, world);
 	}
 
@@ -56,31 +56,31 @@ public abstract class MixinItemEntity extends Entity implements IItemEntity {
 		this.formerOwner = playerUuid;
 	}
 
-	@Inject(method = "readCustomDataFromNbt", at = @At("RETURN"))
-	public void readCustomDataFromTag(NbtCompound tag, CallbackInfo ci) {
-		if (tag.containsUuid(formerOwnerKey)) {
-			formerOwner = tag.getUuid(formerOwnerKey);
+	@Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
+	public void readCustomDataFromTag(CompoundTag tag, CallbackInfo ci) {
+		if (tag.hasUUID(formerOwnerKey)) {
+			formerOwner = tag.getUUID(formerOwnerKey);
 		}
 	}
 
-	@Inject(method = "writeCustomDataToNbt", at = @At("RETURN"))
-	public void writeCustomDataFromTag(NbtCompound tag, CallbackInfo ci) {
+	@Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
+	public void writeCustomDataFromTag(CompoundTag tag, CallbackInfo ci) {
 		if (formerOwner != null) {
-			tag.putUuid(formerOwnerKey, formerOwner);
+			tag.putUUID(formerOwnerKey, formerOwner);
 		}
 	}
 
 	@Inject(
 			method = "tick",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ItemEntity;discard()V", ordinal = 1)
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;discard()V", ordinal = 1)
 	)
 	public void tickInject(CallbackInfo callbackInfo) {
 		WanderingCollector.addStackToThrower((ItemEntity)(Object) this);
 	}
 
 	@Inject(
-			method = "damage",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ItemEntity;discard()V")
+			method = "hurt",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;discard()V")
 	)
 	public void onDeathInject(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
 		WanderingCollector.addStackToThrower((ItemEntity)(Object) this);

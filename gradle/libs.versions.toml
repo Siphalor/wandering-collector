@@ -1,0 +1,16 @@
+[versions]
+fabric-loader = "0.20.1"
+jcyo = "0.6.0"
+licenser = "2.2.1"
+modPublisher = "2.2.1"
+junit = "5.11.4"
+
+[plugins]
+jcyo = { id = "de.siphalor.jcyo", version.ref = "jcyo" }
+licenser = { id = "dev.yumi.gradle.licenser", version.ref = "licenser" }
+modPublisher = { id = "com.hypherionmc.modutils.modpublisher", version.ref = "modPublisher" }
+
+[libraries]
+fabric-loader = { group = "net.fabricmc", name = "fabric-loader", version.ref = "fabric-loader" }
+junit = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }

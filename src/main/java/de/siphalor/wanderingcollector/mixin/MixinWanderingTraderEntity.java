@@ -20,83 +20,83 @@ package de.siphalor.wanderingcollector.mixin;
 import de.siphalor.wanderingcollector.*;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.passive.MerchantEntity;
-import net.minecraft.entity.passive.WanderingTraderEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
-import net.minecraft.text.Text;
-import net.minecraft.village.Merchant;
-import net.minecraft.village.TradeOffer;
-import net.minecraft.village.TradeOfferList;
-import net.minecraft.world.World;
+import java.util.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.Level;
 
-@Mixin(WanderingTraderEntity.class)
-public abstract class MixinWanderingTraderEntity extends MerchantEntity implements Merchant, IWanderingTraderEntity {
+@Mixin(WanderingTrader.class)
+public abstract class MixinWanderingTraderEntity extends AbstractVillager implements Merchant, IWanderingTraderEntity {
 	@Unique
-	private final Map<UUID, Collection<TradeOffer>> playerSpecificTrades = new HashMap<>();
+	private final Map<UUID, Collection<MerchantOffer>> playerSpecificTrades = new HashMap<>();
 
-	public MixinWanderingTraderEntity(EntityType<? extends MerchantEntity> entityType, World world) {
+	public MixinWanderingTraderEntity(EntityType<? extends AbstractVillager> entityType, Level world) {
 		super(entityType, world);
 	}
 
 	@Override
-	public TradeOfferList wandering_collector$getOffers(PlayerEntity playerEntity) {
-		TradeOfferList tradeOfferList = new TradeOfferList();
+	public MerchantOffers wandering_collector$getOffers(Player playerEntity) {
+		MerchantOffers tradeOfferList = new MerchantOffers();
 		tradeOfferList.addAll(getOffers());
-		Collection<TradeOffer> offers = playerSpecificTrades.get(playerEntity.getUuid());
+		Collection<MerchantOffer> offers = playerSpecificTrades.get(playerEntity.getUUID());
 		if (offers == null) {
 			LostItemStorage storage = ((IServerPlayerEntity) playerEntity).wandering_collector$getLostItemStorage();
-			if (storage.isEmpty() || WCConfig.buyBackTrades <= 0) {
+			if (storage.isEmpty() || WanderingCollector.config.buyBackTrades <= 0) {
 				offers = Collections.emptyList();
 			} else {
-				offers = new ArrayList<>(WCConfig.buyBackTrades);
-				for (ItemStack stack : storage.poll(WCConfig.buyBackTrades)) {
-					offers.add(new TradeOffer(WCConfig.defaultPrices.getPriceStack(stack), stack, 1, 1, 1F));
+				offers = new ArrayList<>(WanderingCollector.config.buyBackTrades);
+				for (ItemStack stack : storage.poll(WanderingCollector.config.buyBackTrades)) {
+					offers.add(new MerchantOffer(WanderingCollector.config.defaultPrices.getPriceStack(stack), stack, 1, 1, 1F));
 				}
 			}
-			playerSpecificTrades.put(playerEntity.getUuid(), offers);
+			playerSpecificTrades.put(playerEntity.getUUID(), offers);
 		}
 		tradeOfferList.addAll(offers);
 		return tradeOfferList;
 	}
 
 	@Override
-	public void sendOffers(PlayerEntity playerEntity, Text text, int i) {
-		OptionalInt optionalInt = playerEntity.openHandledScreen(new SimpleNamedScreenHandlerFactory((ix, playerInventory, playerEntityx) ->
-				new MerchantScreenHandler(ix, playerInventory, this), text)
+	public void openTradingScreen(Player playerEntity, Component text, int i) {
+		OptionalInt optionalInt = playerEntity.openMenu(new SimpleMenuProvider((ix, playerInventory, playerEntityx) ->
+				new MerchantMenu(ix, playerInventory, this), text)
 		);
 		if (optionalInt.isPresent()) {
-			TradeOfferList tradeOfferList = wandering_collector$getOffers(playerEntity);
+			MerchantOffers tradeOfferList = wandering_collector$getOffers(playerEntity);
 			if (!tradeOfferList.isEmpty()) {
-				playerEntity.sendTradeOffers(optionalInt.getAsInt(), tradeOfferList, i, this.getExperience(), this.isLeveledMerchant(), this.canRefreshTrades());
+				playerEntity.sendMerchantOffers(optionalInt.getAsInt(), tradeOfferList, i, this.getVillagerXp(), this.showProgressBar(), this.canRestock());
 			}
 		}
 	}
 
-	@Inject(method = "readCustomDataFromNbt", at = @At("RETURN"))
-	public void readCustomDataFromTagInject(NbtCompound tag, CallbackInfo callbackInfo) {
+	@Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
+	public void readCustomDataFromTagInject(CompoundTag tag, CallbackInfo callbackInfo) {
 		playerSpecificTrades.clear();
 		if (tag.contains(WanderingCollector.PLAYER_SPECIFIC_TRADES, 10)) {
-			NbtCompound compound = tag.getCompound(WanderingCollector.PLAYER_SPECIFIC_TRADES);
-			for (String key : compound.getKeys()) {
+			CompoundTag compound = tag.getCompound(WanderingCollector.PLAYER_SPECIFIC_TRADES);
+			for (String key : compound.getAllKeys()) {
 				if (compound.contains(key, 9)) {
-					NbtList list = compound.getList(key, 10);
-					ArrayList<TradeOffer> offers = new ArrayList<>(list.size());
-					for (NbtElement tradeTag : list) {
-						offers.add(new TradeOffer((NbtCompound) tradeTag));
+					ListTag list = compound.getList(key, 10);
+					ArrayList<MerchantOffer> offers = new ArrayList<>(list.size());
+					for (Tag tradeTag : list) {
+						offers.add(new MerchantOffer((CompoundTag) tradeTag));
 					}
 					playerSpecificTrades.put(UUID.fromString(key), offers);
 				}
@@ -104,16 +104,16 @@ public abstract class MixinWanderingTraderEntity extends MerchantEntity implemen
 		}
 	}
 
-	@Inject(method = "writeCustomDataToNbt", at = @At("RETURN"))
-	public void writeCustomDataToTag(NbtCompound tag, CallbackInfo callbackInfo) {
-		NbtCompound compound = new NbtCompound();
-		for (Map.Entry<UUID, Collection<TradeOffer>> entry : playerSpecificTrades.entrySet()) {
+	@Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
+	public void writeCustomDataToTag(CompoundTag tag, CallbackInfo callbackInfo) {
+		CompoundTag compound = new CompoundTag();
+		for (Map.Entry<UUID, Collection<MerchantOffer>> entry : playerSpecificTrades.entrySet()) {
 			if (entry.getValue().isEmpty()) {
 				continue;
 			}
-			NbtList list = new NbtList();
-			for (TradeOffer tradeOffer : entry.getValue()) {
-				list.add(tradeOffer.toNbt());
+			ListTag list = new ListTag();
+			for (MerchantOffer tradeOffer : entry.getValue()) {
+				list.add(tradeOffer.createTag());
 			}
 			compound.put(entry.getKey().toString(), list);
 		}
