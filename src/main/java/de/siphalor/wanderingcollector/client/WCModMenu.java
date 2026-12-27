@@ -22,13 +22,14 @@ import com.terraformersmc.modmenu.api.ModMenuApi;
 import de.siphalor.tweed5.coat.bridge.api.ConfigScreenCreateParams;
 import de.siphalor.tweed5.coat.bridge.api.TweedCoatBridgeExtension;
 import de.siphalor.tweed5.coat.bridge.api.TweedCoatMappers;
-import de.siphalor.wanderingcollector.WCConfig;
 import de.siphalor.wanderingcollector.WanderingCollector;
+import de.siphalor.wanderingcollector.config.WCConfig;
 import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class WCModMenu implements ModMenuApi {
@@ -46,6 +47,11 @@ public class WCModMenu implements ModMenuApi {
 						TweedCoatMappers.integerTextMapper(),
 						TweedCoatMappers.floatTextMapper(),
 						TweedCoatMappers.stringTextMapper(),
+						TweedCoatMappers.convertingTextMapper(
+								ResourceLocation.class,
+								ResourceLocation::toString,
+								ResourceLocation::new
+						),
 						TweedCoatMappers.enumCycleButtonMapper(),
 						TweedCoatMappers.compoundCategoryMapper()
 				).forEach(bridge::addMapper);

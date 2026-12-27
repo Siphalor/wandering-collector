@@ -25,15 +25,19 @@ import de.siphalor.tweed5.serde.hjson.HjsonWriter;
 import de.siphalor.tweed5.serde_api.api.TweedDataReader;
 import de.siphalor.tweed5.serde_api.api.TweedDataWriter;
 import de.siphalor.tweed5.weaver.pojo.api.TweedPojoWeaver;
-import de.siphalor.wanderingcollector.util.ConfigRegistryConstraint;
+import de.siphalor.wanderingcollector.config.ItemIdRegistryValidator;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+
+import de.siphalor.wanderingcollector.config.WCConfig;
+import net.minecraft.SharedConstants;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class WCConfigTest {
 	private ConfigContainer<WCConfig> container;
@@ -41,6 +45,8 @@ class WCConfigTest {
 
 	@BeforeEach
 	void setUp() {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
 		container = TweedPojoWeaver.forClass(WCConfig.class).weave();
 		container.initialize();
 		serde = new HjsonSerde(new HjsonWriter.Options());
@@ -60,14 +66,14 @@ class WCConfigTest {
 				  }
 				}
 				""");
-		assertTrue(config.includeDroppedStacks);
-		assertEquals(17, config.maxLostStackAmount);
-		assertEquals(LostItemStorage.PollMode.OLDEST, config.offerCreation);
-		assertEquals(2, config.buyBackTrades);
-		assertEquals(12, config.defaultPrices.minPrice);
-		assertEquals(64, config.defaultPrices.maxPrice);
-		assertEquals("minecraft:diamond", config.defaultPrices.priceItem);
-		assertEquals(0.6f, config.defaultPrices.minPriceScale);
+		assertThat(config.includeDroppedStacks).isTrue();
+		assertThat(config.maxLostStackAmount).isEqualTo(17);
+		assertThat(config.offerCreation).isEqualTo(LostItemStorage.PollMode.OLDEST);
+		assertThat(config.buyBackTrades).isEqualTo(2);
+		assertThat(config.defaultPrices.minPrice).isEqualTo(12);
+		assertThat(config.defaultPrices.maxPrice).isEqualTo(64);
+		assertThat(config.defaultPrices.priceItem).isEqualTo(new ResourceLocation("minecraft", "diamond"));
+		assertThat(config.defaultPrices.minPriceScale).isEqualTo(0.6f);
 	}
 
 	@Test
@@ -75,41 +81,36 @@ class WCConfigTest {
 		WCConfig config = new WCConfig();
 		config.maxLostStackAmount = 4;
 		config.defaultPrices.minPrice = 7;
-		config.defaultPrices.priceItem = "minecraft:gold_ingot";
+		config.defaultPrices.priceItem = new ResourceLocation("minecraft", "gold_ingot");
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
 		try (TweedDataWriter writer = serde.createWriter(output)) {
 			container.rootEntry().apply(ReadWriteExtension.write(writer, config));
 		}
 		WCConfig loaded = read(output.toString(StandardCharsets.UTF_8));
-		assertEquals(4, loaded.maxLostStackAmount);
-		assertEquals(7, loaded.defaultPrices.minPrice);
-		assertEquals("minecraft:gold_ingot", loaded.defaultPrices.priceItem);
+		assertThat(loaded.maxLostStackAmount).isEqualTo(4);
+		assertThat(loaded.defaultPrices.minPrice).isEqualTo(7);
+		assertThat(loaded.defaultPrices.priceItem).isEqualTo(new ResourceLocation("minecraft", "gold_ingot"));
 	}
 
 	@Test
 	void validatesRangesAndItemIdentifiers() {
 		WCConfig config = new WCConfig();
-		ConfigRegistryConstraint.deferRegistryLookup = true;
-		try {
-			assertTrue(container.rootEntry().call(ValidationExtension.validate(config)).issuesByPath().isEmpty());
-			config.maxLostStackAmount = -1;
-			config.buyBackTrades = -1;
-			config.defaultPrices.minPrice = 0;
-			config.defaultPrices.maxPrice = 65;
-			config.defaultPrices.minPriceScale = 1.1f;
-			config.defaultPrices.priceItem = "not a valid id";
-			assertEquals(6, container.rootEntry().call(ValidationExtension.validate(config)).issuesByPath().size());
-		} finally {
-			ConfigRegistryConstraint.deferRegistryLookup = false;
-		}
+		assertThat(container.rootEntry().call(ValidationExtension.validate(config)).issuesByPath()).isEmpty();
+		config.maxLostStackAmount = -1;
+		config.buyBackTrades = -1;
+		config.defaultPrices.minPrice = 0;
+		config.defaultPrices.maxPrice = 65;
+		config.defaultPrices.minPriceScale = 1.1f;
+		config.defaultPrices.priceItem = new ResourceLocation("not", "valid");
+		assertThat(container.rootEntry().call(ValidationExtension.validate(config)).issuesByPath()).hasSize(6);
 	}
 
 	private WCConfig read(String input) throws Exception {
-		ConfigRegistryConstraint.deferRegistryLookup = true;
+		ItemIdRegistryValidator.deferRegistryLookup = true;
 		try (TweedDataReader reader = serde.createReader(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)))) {
 			return container.rootEntry().call(ReadWriteExtension.read(reader)).value();
 		} finally {
-			ConfigRegistryConstraint.deferRegistryLookup = false;
+			ItemIdRegistryValidator.deferRegistryLookup = false;
 		}
 	}
 }

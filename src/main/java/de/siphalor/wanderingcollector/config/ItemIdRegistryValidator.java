@@ -15,7 +15,7 @@
  * permissions and limitations under the License.
  */
 
-package de.siphalor.wanderingcollector.util;
+package de.siphalor.wanderingcollector.config;
 
 import de.siphalor.tweed5.construct.api.TweedConstruct;
 import de.siphalor.tweed5.core.api.entry.ConfigEntry;
@@ -28,16 +28,16 @@ import java.util.Collections;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 
-public class ConfigRegistryConstraint implements WeavableConfigEntryValidator {
+public class ItemIdRegistryValidator implements WeavableConfigEntryValidator {
 	public static boolean deferRegistryLookup;
 
 	@TweedConstruct(WeavableConfigEntryValidator.class)
-	public ConfigRegistryConstraint() {
+	public ItemIdRegistryValidator() {
 	}
 
 	@Override
 	public <T> ValidationResult<T> validate(ConfigEntry<T> entry, T value) {
-		ResourceLocation id = value instanceof String ? ResourceLocation.tryParse((String) value) : null;
+		ResourceLocation id = value instanceof ResourceLocation ? (ResourceLocation) value : null;
 		if (id == null || id.equals(new ResourceLocation("minecraft:air"))
 				|| (!deferRegistryLookup && !BuiltInRegistries.ITEM.containsKey(id))) {
 			return ValidationResult.withIssues(value, Collections.singletonList(

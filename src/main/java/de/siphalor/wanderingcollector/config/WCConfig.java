@@ -15,15 +15,17 @@
  * permissions and limitations under the License.
  */
 
-package de.siphalor.wanderingcollector;
+package de.siphalor.wanderingcollector.config;
 
 import de.siphalor.tweed5.coat.bridge.api.TweedCoatAttributes;
 import de.siphalor.tweed5.fabric.helper.api.DefaultTweedMinecraftWeaving;
 import de.siphalor.tweed5.weaver.pojo.api.annotation.CompoundWeaving;
 import de.siphalor.tweed5.weaver.pojoext.attributes.api.Attribute;
+import de.siphalor.tweed5.weaver.pojoext.serde.api.EntryReadWriteConfig;
 import de.siphalor.tweed5.weaver.pojoext.validation.api.Validator;
 import de.siphalor.tweed5.weaver.pojoext.validation.api.validators.WeavableNumberRangeValidator;
-import de.siphalor.wanderingcollector.util.ConfigRegistryConstraint;
+import de.siphalor.wanderingcollector.LostItemStorage;
+import de.siphalor.wanderingcollector.WanderingCollector;
 import de.siphalor.wanderingcollector.util.Utils;
 import java.util.Random;
 import org.apache.logging.log4j.Level;
@@ -64,8 +66,9 @@ public class WCConfig {
 		@Validator(value = WeavableNumberRangeValidator.class, config = "1=..=64")
 		public int maxPrice = 64;
 
-		@Validator(ConfigRegistryConstraint.class)
-		public String priceItem = "minecraft:emerald";
+		@EntryReadWriteConfig("de.siphalor.wanderingcollector.config.IdReaderWriter")
+		@Validator(ItemIdRegistryValidator.class)
+		public ResourceLocation priceItem = new ResourceLocation("minecraft", "emerald");
 
 		public boolean scalePriceWithCount = true;
 
@@ -73,8 +76,7 @@ public class WCConfig {
 		public float minPriceScale = 0.3f;
 
 		public ItemStack getPriceStack(ItemStack forStack) {
-			ResourceLocation id = ResourceLocation.tryParse(this.priceItem);
-			Item priceItem = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
+			Item priceItem = BuiltInRegistries.ITEM.get(this.priceItem);
 			if (priceItem == Items.AIR) {
 				WanderingCollector.log(Level.WARN, "Unknown price item \"" + this.priceItem + "\", defaulting to minecraft:emerald");
 				priceItem = Items.EMERALD;

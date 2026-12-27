@@ -84,6 +84,7 @@ dependencies {
 	}
 
 	testImplementation(libs.junit)
+	testImplementation(libs.assertj)
 	testRuntimeOnly(libs.junit.platform.launcher)
 }
 

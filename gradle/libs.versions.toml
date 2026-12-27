@@ -1,4 +1,5 @@
 [versions]
+assertj = "3.27.3"
 fabric-loader = "0.20.1"
 jcyo = "0.6.0"
 licenser = "2.2.1"
@@ -11,6 +12,7 @@ licenser = { id = "dev.yumi.gradle.licenser", version.ref = "licenser" }
 modPublisher = { id = "com.hypherionmc.modutils.modpublisher", version.ref = "modPublisher" }
 
 [libraries]
+assertj = { group = "org.assertj", name = "assertj-core", version.ref = "assertj" }
 fabric-loader = { group = "net.fabricmc", name = "fabric-loader", version.ref = "fabric-loader" }
 junit = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }

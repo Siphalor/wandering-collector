@@ -26,7 +26,8 @@ import de.siphalor.tweed5.serde.hjson.HjsonCommentType;
 import de.siphalor.tweed5.serde.hjson.HjsonSerde;
 import de.siphalor.tweed5.serde.hjson.HjsonWriter;
 import de.siphalor.tweed5.weaver.pojo.api.TweedPojoWeaver;
-import de.siphalor.wanderingcollector.util.ConfigRegistryConstraint;
+import de.siphalor.wanderingcollector.config.ItemIdRegistryValidator;
+import de.siphalor.wanderingcollector.config.WCConfig;
 import de.siphalor.wanderingcollector.util.IItemEntity;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
 import java.util.UUID;
@@ -77,11 +78,11 @@ public class WanderingCollector implements ModInitializer {
 		container.initialize();
 		configHelper = FabricConfigContainerHelper.create(container,
 				new HjsonSerde(new HjsonWriter.Options().multilineCommentType(HjsonCommentType.SLASHES)), MOD_ID);
-		ConfigRegistryConstraint.deferRegistryLookup = true;
+		ItemIdRegistryValidator.deferRegistryLookup = true;
 		try {
 			config = configHelper.readConfigInConfigDirectory();
 		} finally {
-			ConfigRegistryConstraint.deferRegistryLookup = false;
+			ItemIdRegistryValidator.deferRegistryLookup = false;
 		}
 		configHelper.writeConfigInConfigDirectory(config);
     }
