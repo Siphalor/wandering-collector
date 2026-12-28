@@ -17,8 +17,11 @@
 
 package de.siphalor.wanderingcollector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import de.siphalor.wanderingcollector.util.IMerchantInventory;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
+import java.util.List;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,7 +29,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -34,6 +36,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 @Mixin(MerchantMenu.class)
@@ -51,10 +54,17 @@ public abstract class MixinMerchantScreenHandler extends AbstractContainerMenu {
 		((IMerchantInventory) tradeContainer).wandering_collector$setPlayer(playerInventory.player);
 	}
 
-	@Inject(method = "getOffers", at = @At("HEAD"), cancellable = true)
-	public void getOffersInject(CallbackInfoReturnable<MerchantOffers> cir) {
+	@WrapMethod(method = "getOffers")
+	public MerchantOffers getOffers(Operation<MerchantOffers> original) {
+		MerchantOffers offers = original.call();
 		if (trader instanceof IWanderingTraderEntity) {
-			cir.setReturnValue(((IWanderingTraderEntity) trader).wandering_collector$getOffers(trader.getTradingPlayer()));
+			List<MerchantOffer> playerSpecificOffers
+					= ((IWanderingTraderEntity) trader).wandering_collector$getPlayerSpecificOffers(trader.getTradingPlayer());
+			if (!playerSpecificOffers.isEmpty()) {
+				offers = offers.copy();
+				offers.addAll(playerSpecificOffers);
+			}
 		}
+		return offers;
 	}
 }

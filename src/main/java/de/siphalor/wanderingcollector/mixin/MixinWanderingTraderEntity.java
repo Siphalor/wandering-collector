@@ -25,6 +25,7 @@ import de.siphalor.wanderingcollector.*;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
 import java.util.*;
+import java.util.function.Function;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -36,8 +37,6 @@ import net.minecraft.core.UUIDUtil;
 //- import net.minecraft.nbt.ListTag;
 //- import net.minecraft.nbt.NbtOps;
 //- import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 //# if MC_VERSION_NUMBER >= 12111
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
@@ -47,12 +46,10 @@ import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 //- import net.minecraft.world.entity.npc.WanderingTrader;
 //# end
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -64,7 +61,7 @@ public abstract class MixinWanderingTraderEntity extends AbstractVillager implem
 	private static final Codec<Map<UUID, List<MerchantOffer>>> PLAYER_SPECIFIC_TRADES_CODEC = Codec.unboundedMap(
 			UUIDUtil.STRING_CODEC,
 			Codec.list(MerchantOffer.CODEC)
-	);
+	).xmap(HashMap::new, Function.identity());
 	//# end
 
 	@Unique
@@ -75,48 +72,34 @@ public abstract class MixinWanderingTraderEntity extends AbstractVillager implem
 	}
 
 	@Override
-	public MerchantOffers wandering_collector$getOffers(Player playerEntity) {
-		MerchantOffers tradeOfferList = new MerchantOffers();
-		tradeOfferList.addAll(getOffers());
+	public List<MerchantOffer> wandering_collector$getPlayerSpecificOffers(Player playerEntity) {
 		List<MerchantOffer> offers = playerSpecificTrades.get(playerEntity.getUUID());
-		if (offers == null) {
-			LostItemStorage storage = ((IServerPlayerEntity) playerEntity).wandering_collector$getLostItemStorage();
-			if (storage.isEmpty() || WanderingCollector.config.buyBackTrades <= 0) {
-				offers = Collections.emptyList();
-			} else {
-				offers = new ArrayList<>(WanderingCollector.config.buyBackTrades);
-				for (ItemStack stack : storage.poll(WanderingCollector.config.buyBackTrades)) {
-					ItemStack priceStack = WanderingCollector.config.defaultPrices.getPriceStack(stack);
-					offers.add(new MerchantOffer(
-							//# if MC_VERSION_NUMBER >= 12005
-							new ItemCost(priceStack.getItem(), priceStack.getCount()),
-							//# else
-							//- priceStack,
-							//# end
-							stack,
-							1,
-							1,
-							1F
-					));
-				}
-			}
-			playerSpecificTrades.put(playerEntity.getUUID(), offers);
+		if (offers != null) {
+			return offers;
 		}
-		tradeOfferList.addAll(offers);
-		return tradeOfferList;
-	}
 
-	@Override
-	public void openTradingScreen(Player playerEntity, Component text, int i) {
-		OptionalInt optionalInt = playerEntity.openMenu(new SimpleMenuProvider((ix, playerInventory, playerEntityx) ->
-				new MerchantMenu(ix, playerInventory, this), text)
-		);
-		if (optionalInt.isPresent()) {
-			MerchantOffers tradeOfferList = wandering_collector$getOffers(playerEntity);
-			if (!tradeOfferList.isEmpty()) {
-				playerEntity.sendMerchantOffers(optionalInt.getAsInt(), tradeOfferList, i, this.getVillagerXp(), this.showProgressBar(), this.canRestock());
+		LostItemStorage storage = ((IServerPlayerEntity) playerEntity).wandering_collector$getLostItemStorage();
+		if (storage.isEmpty() || WanderingCollector.config.buyBackTrades <= 0) {
+			offers = Collections.emptyList();
+		} else {
+			offers = new ArrayList<>(WanderingCollector.config.buyBackTrades);
+			for (ItemStack stack : storage.poll(WanderingCollector.config.buyBackTrades)) {
+				ItemStack priceStack = WanderingCollector.config.defaultPrices.getPriceStack(stack);
+				offers.add(new MerchantOffer(
+						//# if MC_VERSION_NUMBER >= 12005
+						new ItemCost(priceStack.getItem(), priceStack.getCount()),
+						//# else
+						//- priceStack,
+						//# end
+						stack,
+						1,
+						1,
+						1F
+				));
 			}
 		}
+		playerSpecificTrades.put(playerEntity.getUUID(), offers);
+		return offers;
 	}
 
 	@Inject(method = "readAdditionalSaveData", at = @At("RETURN"))

@@ -17,16 +17,19 @@
 
 package de.siphalor.wanderingcollector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import de.siphalor.wanderingcollector.util.IMerchantInventory;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
+import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 @Mixin(MerchantContainer.class)
@@ -39,11 +42,22 @@ public class MixinMerchantInventory implements IMerchantInventory {
 		this.player = player;
 	}
 
-	@Redirect(method = "updateSellItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/trading/Merchant;getOffers()Lnet/minecraft/world/item/trading/MerchantOffers;"))
-	public MerchantOffers getOffersRedirect(Merchant merchant) {
-		if (merchant instanceof IWanderingTraderEntity) {
-			return ((IWanderingTraderEntity) merchant).wandering_collector$getOffers(player);
+	@WrapOperation(
+			method = "updateSellItem",
+			at = @At(value = "INVOKE",
+					target = "Lnet/minecraft/world/item/trading/Merchant;getOffers()Lnet/minecraft/world/item/trading/MerchantOffers;"
+			)
+	)
+	public MerchantOffers getOffersRedirect(Merchant instance, Operation<MerchantOffers> original) {
+		MerchantOffers offers = original.call(instance);
+		if (instance instanceof IWanderingTraderEntity) {
+			List<MerchantOffer> playerSpecificOffers
+					= ((IWanderingTraderEntity) instance).wandering_collector$getPlayerSpecificOffers(player);
+			if (!playerSpecificOffers.isEmpty()) {
+				offers = offers.copy();
+				offers.addAll(playerSpecificOffers);
+			}
 		}
-		return merchant.getOffers();
+		return offers;
 	}
 }

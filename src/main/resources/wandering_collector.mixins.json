@@ -6,6 +6,7 @@
 		"MixinEntity",
 		"MixinItemEntity",
 		"MixinLivingEntity",
+		"MixinMerchantEntity",
 		"MixinMerchantInventory",
 		"MixinMerchantScreenHandler",
 		"MixinServerPlayerEntity",
