@@ -37,9 +37,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jetbrains.annotations.NotNull;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+//- import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -58,7 +60,21 @@ public class WanderingCollector implements ModInitializer {
     public static final String LOST_STACKS_KEY = MOD_ID + ":" + "lost_stacks";
     public static final String PLAYER_SPECIFIC_TRADES = MOD_ID + ":" + "player_specific_trades";
 
-	public static final TagKey<Item> DENY_TAG = TagKey.create(Registries.ITEM, new ResourceLocation(MOD_ID, "deny"));
+	public static final TagKey<Item> DENY_TAG = TagKey.create(Registries.ITEM, createId("deny"));
+
+	//# if MC_VERSION_NUMBER >= 12111
+	public static @NotNull Identifier createId(String path) {
+		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	}
+	//# else
+	//- public static @NotNull ResourceLocation createId(String path) {
+	//- 	//# if MC_VERSION_NUMBER >= 12100
+	//- 	return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+	//- 	//# else
+	//- 	return new ResourceLocation(MOD_ID, path);
+	//- 	//# end
+	//- }
+	//# end
 
 	@Override
     public void onInitialize() {

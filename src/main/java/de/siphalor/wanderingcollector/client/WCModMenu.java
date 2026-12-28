@@ -29,7 +29,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+//- import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class WCModMenu implements ModMenuApi {
@@ -48,9 +49,19 @@ public class WCModMenu implements ModMenuApi {
 						TweedCoatMappers.floatTextMapper(),
 						TweedCoatMappers.stringTextMapper(),
 						TweedCoatMappers.convertingTextMapper(
-								ResourceLocation.class,
-								ResourceLocation::toString,
-								ResourceLocation::new
+								//# if MC_VERSION_NUMBER >= 12111
+								Identifier.class,
+								Identifier::toString,
+								Identifier::parse
+								//# else
+								//- ResourceLocation.class,
+								//- ResourceLocation::toString,
+								//- //# if MC_VERSION_NUMBER >= 12100
+								//- ResourceLocation::parse
+								//- //# else
+								//- ResourceLocation::new
+								//- //# end
+								//# end
 						),
 						TweedCoatMappers.enumCycleButtonMapper(),
 						TweedCoatMappers.compoundCategoryMapper()

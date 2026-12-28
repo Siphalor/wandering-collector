@@ -17,46 +17,64 @@
 
 package de.siphalor.wanderingcollector.mixin;
 
+//- import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.authlib.GameProfile;
 import de.siphalor.wanderingcollector.LostItemStorage;
-import de.siphalor.wanderingcollector.util.IItemEntity;
+//- import de.siphalor.wanderingcollector.util.IItemEntity;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+//- import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//- import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+//- import net.minecraft.core.BlockPos;
+//- import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
+//- import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
+//- import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 @Mixin(ServerPlayer.class)
 public abstract class MixinServerPlayerEntity extends Player implements IServerPlayerEntity {
 	@Unique
 	private LostItemStorage lostItemStorage = new LostItemStorage();
 
-	public MixinServerPlayerEntity(Level world, BlockPos blockPos, float f, GameProfile gameProfile) {
-		super(world, blockPos, f, gameProfile);
+	//# if MC_VERSION_NUMBER >= 12106
+	public MixinServerPlayerEntity(Level level, GameProfile gameProfile) {
+		super(level, gameProfile);
 	}
+	//# else
+	//- public MixinServerPlayerEntity(Level world, BlockPos blockPos, float f, GameProfile gameProfile) {
+	//- 	super(world, blockPos, f, gameProfile);
+	//- }
+	//# end
 
 
-	@Inject(
-			method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"),
-			locals = LocalCapture.CAPTURE_FAILHARD
-	)
-	public void onItemDropped(ItemStack itemStack, boolean thrownRandomly, boolean retainOwnership, CallbackInfoReturnable<ItemEntity> cir, ItemEntity itemEntity) {
-		if (!retainOwnership) {
-			((IItemEntity) itemEntity).wanderingCollector$setFormerOwner(getUUID());
-		}
-	}
+	//# if MC_VERSION_NUMBER >= 12105
+	// Moved to MixinLivingEntity
+	//# else
+	//- @Inject(
+	//- 		method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
+	//- 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z")
+	//- )
+	//- public void onItemDropped(
+	//- 		ItemStack itemStack,
+	//- 		boolean randomMotion,
+	//- 		boolean retainOwnership,
+	//- 		CallbackInfoReturnable<ItemEntity> cir,
+	//- 		@Local ItemEntity itemEntity
+	//- ) {
+	//- 	if (!retainOwnership) {
+	//- 		((IItemEntity) itemEntity).wanderingCollector$setFormerOwner(getUUID());
+	//- 	}
+	//- }
+	//# end
 
 	@Inject(method = "restoreFrom", at = @At("RETURN"))
 	public void copyFromInject(ServerPlayer other, boolean alive, CallbackInfo callbackInfo) {
@@ -64,13 +82,35 @@ public abstract class MixinServerPlayerEntity extends Player implements IServerP
 	}
 
 	@Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
-	public void readCustomDataFromTagInject(CompoundTag tag, CallbackInfo callbackInfo) {
-		lostItemStorage.read(tag);
+	public void readCustomDataFromTag(
+			//# if MC_VERSION_NUMBER >= 12106
+			ValueInput input,
+			//# else
+			//- CompoundTag input,
+			//# end
+			CallbackInfo callbackInfo
+	) {
+		//# if MC_VERSION_NUMBER >= 12106 || MC_VERSION_NUMBER < 12005
+		lostItemStorage = LostItemStorage.read(input);
+		//# else
+		//- lostItemStorage = LostItemStorage.read(input, registryAccess());
+		//# end
 	}
 
 	@Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
-	public void writeCustomDataToTagInject(CompoundTag tag, CallbackInfo callbackInfo) {
-		lostItemStorage.write(tag);
+	public void writeCustomDataToTag(
+			//# if MC_VERSION_NUMBER >= 12106
+			ValueOutput output,
+			//# else
+			//- CompoundTag output,
+			//# end
+			CallbackInfo callbackInfo
+	) {
+		//# if MC_VERSION_NUMBER >= 12106 || MC_VERSION_NUMBER < 12005
+		lostItemStorage.write(output);
+		//# else
+		//- lostItemStorage.write(output, registryAccess());
+		//# end
 	}
 
 	@Override

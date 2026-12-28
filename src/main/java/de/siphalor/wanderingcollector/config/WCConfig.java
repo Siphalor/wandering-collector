@@ -31,7 +31,8 @@ import java.util.Random;
 import org.apache.logging.log4j.Level;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+//- import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -68,7 +69,14 @@ public class WCConfig {
 
 		@EntryReadWriteConfig("de.siphalor.wanderingcollector.config.IdReaderWriter")
 		@Validator(ItemIdRegistryValidator.class)
-		public ResourceLocation priceItem = new ResourceLocation("minecraft", "emerald");
+		public /*# if MC_VERSION_NUMBER >= 12111 */Identifier/*# else *//*- ResourceLocation *//*# end */ priceItem =
+				//# if MC_VERSION_NUMBER >= 12111
+				Identifier.fromNamespaceAndPath("minecraft", "emerald");
+				//# elif MC_VERSION_NUMBER >= 12100
+				//- ResourceLocation.fromNamespaceAndPath("minecraft", "emerald");
+				//# else
+				//- new ResourceLocation("minecraft", "emerald");
+				//# end
 
 		public boolean scalePriceWithCount = true;
 
@@ -76,11 +84,18 @@ public class WCConfig {
 		public float minPriceScale = 0.3f;
 
 		public ItemStack getPriceStack(ItemStack forStack) {
-			Item priceItem = BuiltInRegistries.ITEM.get(this.priceItem);
-			if (priceItem == Items.AIR) {
+			//# if MC_VERSION_NUMBER >= 12100
+			Item priceItem = BuiltInRegistries.ITEM.getOptional(this.priceItem).orElseGet(() -> {
 				WanderingCollector.log(Level.WARN, "Unknown price item \"" + this.priceItem + "\", defaulting to minecraft:emerald");
-				priceItem = Items.EMERALD;
-			}
+				return Items.EMERALD;
+			});
+			//# else
+			//- Item priceItem = BuiltInRegistries.ITEM.get(this.priceItem);
+			//- if (priceItem == Items.AIR) {
+			//- 	WanderingCollector.log(Level.WARN, "Unknown price item \"" + this.priceItem + "\", defaulting to minecraft:emerald");
+			//- 	priceItem = Items.EMERALD;
+			//- }
+			//# end
 			ItemStack result = new ItemStack(priceItem);
 
 			int count = Utils.randInclusive(random, this.minPrice, this.maxPrice);

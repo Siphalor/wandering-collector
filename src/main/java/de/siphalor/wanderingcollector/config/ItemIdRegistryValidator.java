@@ -26,9 +26,17 @@ import de.siphalor.tweed5.weaver.pojoext.validation.api.validators.WeavableConfi
 import java.util.Collections;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+//- import net.minecraft.resources.ResourceLocation;
 
 public class ItemIdRegistryValidator implements WeavableConfigEntryValidator {
+	//# if MC_VERSION_NUMBER >= 12111
+	private static final Identifier AIR_ID = Identifier.fromNamespaceAndPath("minecraft", "air");
+	//# elif MC_VERSION_NUMBER >= 12100
+	//- private static final ResourceLocation AIR_ID = ResourceLocation.fromNamespaceAndPath("minecraft", "air");
+	//# else
+	//- private static final ResourceLocation AIR_ID = new ResourceLocation("minecraft", "air");
+	//# end
 	public static boolean deferRegistryLookup;
 
 	@TweedConstruct(WeavableConfigEntryValidator.class)
@@ -37,9 +45,12 @@ public class ItemIdRegistryValidator implements WeavableConfigEntryValidator {
 
 	@Override
 	public <T> ValidationResult<T> validate(ConfigEntry<T> entry, T value) {
-		ResourceLocation id = value instanceof ResourceLocation ? (ResourceLocation) value : null;
-		if (id == null || id.equals(new ResourceLocation("minecraft:air"))
-				|| (!deferRegistryLookup && !BuiltInRegistries.ITEM.containsKey(id))) {
+		//# if MC_VERSION_NUMBER >= 12111
+		Identifier id = value instanceof Identifier ? (Identifier) value : null;
+		//# else
+		//- ResourceLocation id = value instanceof ResourceLocation ? (ResourceLocation) value : null;
+		//# end
+		if (id == null || id.equals(AIR_ID) || (!deferRegistryLookup && !BuiltInRegistries.ITEM.containsKey(id))) {
 			return ValidationResult.withIssues(value, Collections.singletonList(
 					new ValidationIssue("Must be an existing non-air item identifier: " + value, ValidationIssueLevel.ERROR)
 			));

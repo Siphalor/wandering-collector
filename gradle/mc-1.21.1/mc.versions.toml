@@ -1,0 +1,30 @@
+[versions]
+fabric-api = "0.116.7+1.21.1"
+java = "21"
+minecraft = "1.21.1"
+modmenu = "11.0.3"
+tweed = "0.9.0"
+
+[libraries]
+coat = { group = "de.siphalor.coat", name = "coat-mc1.21.1", version = "1.2.1" }
+minecraft = { group = "com.mojang", name = "minecraft", version.ref = "minecraft" }
+modmenu = { group = "com.terraformersmc", name = "modmenu", version.ref = "modmenu" }
+tweed-bundle = { group = "de.siphalor.tweed5.minecraft", name = "tweed5-bundle", version.ref = "tweed" }
+tweed-bundle-pojoWeaving = { group = "de.siphalor.tweed5.minecraft", name = "tweed5-bundle-pojo-weaving", version.ref = "tweed" }
+tweed-coatBridge = { group = "de.siphalor.tweed5.minecraft.tweed5-coat-bridge", name = "tweed5-coat-bridge-mc1.21.10", version.ref = "tweed" }
+tweed-comment-loader = { group = "de.siphalor.tweed5.minecraft", name = "tweed5-comment-loader-extension", version.ref = "tweed" }
+tweed-fabricHelper = { group = "de.siphalor.tweed5.minecraft.tweed5-fabric-helper", name = "tweed5-fabric-helper-mc1.21.10", version.ref = "tweed" }
+tweed-serde-gson = { group = "de.siphalor.tweed5.minecraft", name = "tweed5-serde-gson", version.ref = "tweed" }
+tweed-serde-hjson = { group = "de.siphalor.tweed5.minecraft", name = "tweed5-serde-hjson", version.ref = "tweed" }
+
+[bundles]
+config = [
+    "coat",
+    "tweed-bundle",
+    "tweed-bundle-pojoWeaving",
+    "tweed-coatBridge",
+    "tweed-comment-loader",
+    "tweed-fabricHelper",
+    "tweed-serde-gson",
+    "tweed-serde-hjson",
+]
