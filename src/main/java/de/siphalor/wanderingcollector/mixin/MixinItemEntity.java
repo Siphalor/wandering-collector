@@ -20,7 +20,9 @@ package de.siphalor.wanderingcollector.mixin;
 import de.siphalor.wanderingcollector.WanderingCollector;
 import de.siphalor.wanderingcollector.util.IItemEntity;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -33,6 +35,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
@@ -41,6 +44,12 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 @Mixin(ItemEntity.class)
 public abstract class MixinItemEntity extends Entity implements IItemEntity {
+	@Shadow
+	private @Nullable EntityReference<Entity> thrower;
+
+	@Shadow
+	private @Nullable UUID target;
+
 	@Unique
 	private static final String formerOwnerKey = WanderingCollector.MOD_ID + ":FormerOwner";
 
@@ -49,6 +58,16 @@ public abstract class MixinItemEntity extends Entity implements IItemEntity {
 
 	public MixinItemEntity(EntityType<?> type, Level world) {
 		super(type, world);
+	}
+
+	@Override
+	public UUID wanderingCollector$getExplicitThrower() {
+		return thrower == null ? null : thrower.getUUID();
+	}
+
+	@Override
+	public UUID wanderingCollector$getTargettedPlayer() {
+		return target;
 	}
 
 	@Override
@@ -104,7 +123,7 @@ public abstract class MixinItemEntity extends Entity implements IItemEntity {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;discard()V", ordinal = 1)
 	)
 	public void tickInject(CallbackInfo callbackInfo) {
-		WanderingCollector.addStackToThrower((ItemEntity)(Object) this);
+		WanderingCollector.addStackToOwner((ItemEntity)(Object) this);
 	}
 
 	//# if MC_VERSION_NUMBER >= 12106
@@ -125,6 +144,6 @@ public abstract class MixinItemEntity extends Entity implements IItemEntity {
 	//- )
 	//- public void onDeathInject(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
 	//# end
-		WanderingCollector.addStackToThrower((ItemEntity)(Object) this);
+		WanderingCollector.addStackToOwner((ItemEntity)(Object) this);
 	}
 }

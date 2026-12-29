@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.item.trading.Merchant;
@@ -38,7 +39,7 @@ public class MixinMerchantInventory implements IMerchantInventory {
 	private Player player;
 
 	@Override
-	public void wandering_collector$setPlayer(Player player) {
+	public void wanderingCollector$setPlayer(Player player) {
 		this.player = player;
 	}
 
@@ -50,9 +51,9 @@ public class MixinMerchantInventory implements IMerchantInventory {
 	)
 	public MerchantOffers getOffersRedirect(Merchant instance, Operation<MerchantOffers> original) {
 		MerchantOffers offers = original.call(instance);
-		if (instance instanceof IWanderingTraderEntity) {
+		if (instance instanceof IWanderingTraderEntity && player instanceof ServerPlayer) {
 			List<MerchantOffer> playerSpecificOffers
-					= ((IWanderingTraderEntity) instance).wandering_collector$getPlayerSpecificOffers(player);
+					= ((IWanderingTraderEntity) instance).wanderingCollector$getPlayerSpecificOffers((ServerPlayer) player);
 			if (!playerSpecificOffers.isEmpty()) {
 				offers = offers.copy();
 				offers.addAll(playerSpecificOffers);

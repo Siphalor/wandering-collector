@@ -19,10 +19,14 @@ package de.siphalor.wanderingcollector.mixin;
 
 //- import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.authlib.GameProfile;
-import de.siphalor.wanderingcollector.LostItemStorage;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerData;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerStorage;
 //- import de.siphalor.wanderingcollector.util.IItemEntity;
+//- import de.siphalor.wanderingcollector.util.IMinecraftServer;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -32,18 +36,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 //- import net.minecraft.core.BlockPos;
 //- import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 //- import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 //- import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+//- import net.minecraft.world.level.storage.ValueOutput;
 
 @Mixin(ServerPlayer.class)
 public abstract class MixinServerPlayerEntity extends Player implements IServerPlayerEntity {
+	@Shadow
+	@Final
+	private MinecraftServer server;
+
 	@Unique
-	private LostItemStorage lostItemStorage = new LostItemStorage();
+	private WanderingCollectorPlayerData playerData;
 
 	//# if MC_VERSION_NUMBER >= 12106
 	public MixinServerPlayerEntity(Level level, GameProfile gameProfile) {
@@ -78,7 +87,7 @@ public abstract class MixinServerPlayerEntity extends Player implements IServerP
 
 	@Inject(method = "restoreFrom", at = @At("RETURN"))
 	public void copyFromInject(ServerPlayer other, boolean alive, CallbackInfo callbackInfo) {
-		lostItemStorage = ((IServerPlayerEntity) other).wandering_collector$getLostItemStorage();
+		playerData = ((IServerPlayerEntity) other).wanderingCollector$getPlayerData();
 	}
 
 	@Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
@@ -90,31 +99,18 @@ public abstract class MixinServerPlayerEntity extends Player implements IServerP
 			//# end
 			CallbackInfo callbackInfo
 	) {
-		//# if MC_VERSION_NUMBER >= 12106 || MC_VERSION_NUMBER < 12005
-		lostItemStorage = LostItemStorage.read(input);
-		//# else
-		//- lostItemStorage = LostItemStorage.read(input, registryAccess());
-		//# end
-	}
-
-	@Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
-	public void writeCustomDataToTag(
-			//# if MC_VERSION_NUMBER >= 12106
-			ValueOutput output,
-			//# else
-			//- CompoundTag output,
-			//# end
-			CallbackInfo callbackInfo
-	) {
-		//# if MC_VERSION_NUMBER >= 12106 || MC_VERSION_NUMBER < 12005
-		lostItemStorage.write(output);
-		//# else
-		//- lostItemStorage.write(output, registryAccess());
-		//# end
+		WanderingCollectorPlayerStorage playerStorage = WanderingCollectorPlayerStorage.get(server);
+		playerData = playerStorage.get(uuid)
+				.orElseGet(() -> {
+					var newData = WanderingCollectorPlayerData.readLegacy(input)
+							.orElseGet(WanderingCollectorPlayerData::new);
+					playerStorage.save(uuid, newData);
+					return newData;
+				});
 	}
 
 	@Override
-	public LostItemStorage wandering_collector$getLostItemStorage() {
-		return lostItemStorage;
+	public WanderingCollectorPlayerData wanderingCollector$getPlayerData() {
+		return playerData;
 	}
 }

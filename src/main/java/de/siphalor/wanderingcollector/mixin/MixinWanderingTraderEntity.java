@@ -22,6 +22,8 @@ import com.mojang.serialization.Codec;
 //- import com.mojang.serialization.DataResult;
 //- import com.mojang.serialization.MapCodec;
 import de.siphalor.wanderingcollector.*;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerData;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerStorage;
 import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
 import de.siphalor.wanderingcollector.util.IWanderingTraderEntity;
 import java.util.*;
@@ -37,6 +39,8 @@ import net.minecraft.core.UUIDUtil;
 //- import net.minecraft.nbt.ListTag;
 //- import net.minecraft.nbt.NbtOps;
 //- import net.minecraft.nbt.Tag;
+//- import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 //# if MC_VERSION_NUMBER >= 12111
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
@@ -45,7 +49,6 @@ import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 //- import net.minecraft.world.entity.npc.AbstractVillager;
 //- import net.minecraft.world.entity.npc.WanderingTrader;
 //# end
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.Merchant;
@@ -72,18 +75,19 @@ public abstract class MixinWanderingTraderEntity extends AbstractVillager implem
 	}
 
 	@Override
-	public List<MerchantOffer> wandering_collector$getPlayerSpecificOffers(Player playerEntity) {
-		List<MerchantOffer> offers = playerSpecificTrades.get(playerEntity.getUUID());
+	public List<MerchantOffer> wanderingCollector$getPlayerSpecificOffers(ServerPlayer player) {
+		List<MerchantOffer> offers = playerSpecificTrades.get(player.getUUID());
 		if (offers != null) {
 			return offers;
 		}
 
-		LostItemStorage storage = ((IServerPlayerEntity) playerEntity).wandering_collector$getLostItemStorage();
-		if (storage.isEmpty() || WanderingCollector.config.buyBackTrades <= 0) {
+		WanderingCollectorPlayerData playerData = ((IServerPlayerEntity) player).wanderingCollector$getPlayerData();
+		if (playerData.isEmpty() || WanderingCollector.config.buyBackTrades <= 0) {
 			offers = Collections.emptyList();
 		} else {
 			offers = new ArrayList<>(WanderingCollector.config.buyBackTrades);
-			for (ItemStack stack : storage.poll(WanderingCollector.config.buyBackTrades)) {
+			Collection<ItemStack> buyBacks = playerData.poll(WanderingCollector.config.buyBackTrades);
+			for (ItemStack stack : buyBacks) {
 				ItemStack priceStack = WanderingCollector.config.defaultPrices.getPriceStack(stack);
 				offers.add(new MerchantOffer(
 						//# if MC_VERSION_NUMBER >= 12005
@@ -97,8 +101,11 @@ public abstract class MixinWanderingTraderEntity extends AbstractVillager implem
 						1F
 				));
 			}
+			if (!buyBacks.isEmpty()) {
+				WanderingCollectorPlayerStorage.get(player.level().getServer()).save(player.getUUID(), playerData);
+			}
 		}
-		playerSpecificTrades.put(playerEntity.getUUID(), offers);
+		playerSpecificTrades.put(player.getUUID(), offers);
 		return offers;
 	}
 

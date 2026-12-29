@@ -30,6 +30,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -51,15 +52,15 @@ public abstract class MixinMerchantScreenHandler extends AbstractContainerMenu {
 
 	@Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/trading/Merchant;)V", at = @At("RETURN"))
 	public void onInit(int syncId, Inventory playerInventory, Merchant merchant, CallbackInfo callbackInfo) {
-		((IMerchantInventory) tradeContainer).wandering_collector$setPlayer(playerInventory.player);
+		((IMerchantInventory) tradeContainer).wanderingCollector$setPlayer(playerInventory.player);
 	}
 
 	@WrapMethod(method = "getOffers")
 	public MerchantOffers getOffers(Operation<MerchantOffers> original) {
 		MerchantOffers offers = original.call();
-		if (trader instanceof IWanderingTraderEntity) {
+		if (trader instanceof IWanderingTraderEntity && trader.getTradingPlayer() instanceof ServerPlayer) {
 			List<MerchantOffer> playerSpecificOffers
-					= ((IWanderingTraderEntity) trader).wandering_collector$getPlayerSpecificOffers(trader.getTradingPlayer());
+					= ((IWanderingTraderEntity) trader).wanderingCollector$getPlayerSpecificOffers((ServerPlayer) trader.getTradingPlayer());
 			if (!playerSpecificOffers.isEmpty()) {
 				offers = offers.copy();
 				offers.addAll(playerSpecificOffers);

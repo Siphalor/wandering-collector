@@ -15,105 +15,115 @@
  * permissions and limitations under the License.
  */
 
-package de.siphalor.wanderingcollector;
+package de.siphalor.wanderingcollector.data;
 
 //- import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 //- import com.mojang.serialization.DataResult;
 //- import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import de.siphalor.wanderingcollector.WanderingCollector;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-//- import java.util.Optional;
+import java.util.Optional;
 import java.util.Random;
+import java.util.UUID;
 //- import net.fabricmc.fabric.api.util.NbtType;
 
-//- import net.minecraft.core.HolderLookup;
-//- import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 //- import net.minecraft.nbt.ListTag;
-//- import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtOps;
 //- import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
-public record LostItemStorage(List<ItemStack> stacks) {
+public record WanderingCollectorPlayerData(List<ItemStack> lostStacks) {
+	public static final Codec<WanderingCollectorPlayerData> CODEC = RecordCodecBuilder.create(builder ->
+			builder.group(
+					Codec.list(ItemStack.CODEC).fieldOf("lost_stacks").forGetter(WanderingCollectorPlayerData::lostStacks)
+			).apply(builder, WanderingCollectorPlayerData::new)
+	);
 	//# if MC_VERSION_NUMBER >= 12005
-	private static final Codec<LostItemStorage> CODEC = Codec.withAlternative(
-			RecordCodecBuilder.<LostItemStorage>mapCodec(builder -> builder.group(
-					Codec.list(ItemStack.CODEC).fieldOf("stacks").forGetter(LostItemStorage::stacks)
-			).apply(builder, LostItemStorage::new)).codec(),
-			Codec.list(ItemStack.CODEC).xmap(LostItemStorage::new, LostItemStorage::stacks)
+	private static final Codec<WanderingCollectorPlayerData> LEGACY_CODEC = Codec.withAlternative(
+			RecordCodecBuilder.<WanderingCollectorPlayerData>mapCodec(builder -> builder.group(
+					Codec.list(ItemStack.CODEC).fieldOf("Stacks").forGetter(WanderingCollectorPlayerData::lostStacks)
+			).apply(builder, WanderingCollectorPlayerData::new)).codec(),
+			Codec.list(ItemStack.CODEC).xmap(WanderingCollectorPlayerData::new, WanderingCollectorPlayerData::lostStacks)
 	);
 	//# end
 
 	private static final Random RANDOM = new Random();
 
-	public LostItemStorage() {
+	private static File getPlayerFile(MinecraftServer server, UUID uuid) {
+		return server.getFile("data/wandering_collector/player/" + uuid.toString() + ".dat").toFile();
+	}
+
+	public WanderingCollectorPlayerData() {
 		this(Collections.emptyList());
 	}
 
-	public LostItemStorage(List<ItemStack> stacks) {
-		this.stacks = new ArrayList<>(stacks);
+	public WanderingCollectorPlayerData(List<ItemStack> lostStacks) {
+		this.lostStacks = new ArrayList<>(lostStacks);
 	}
 
 
 	//# if MC_VERSION_NUMBER >= 12106
-	public static LostItemStorage read(ValueInput parent) {
-		return parent.read(WanderingCollector.LOST_STACKS_KEY, CODEC).orElseGet(LostItemStorage::new);
+	public static WanderingCollectorPlayerData read(CompoundTag tag, HolderLookup.Provider lookup) {
+		return CODEC.decode(
+				lookup.createSerializationContext(NbtOps.INSTANCE),
+				tag
+		).getOrThrow().getFirst();
 	}
-	//# elif MC_VERSION_NUMBER >= 12005
-	//- public static LostItemStorage read(CompoundTag parent, HolderLookup.Provider lookup) {
-	//- 	return Optional.ofNullable(parent.get(WanderingCollector.LOST_STACKS_KEY))
-	//- 			.map(tag -> CODEC.decode(lookup.createSerializationContext(NbtOps.INSTANCE), tag))
-	//- 			.flatMap(DataResult::result)
-	//- 			.map(Pair::getFirst)
-	//- 			.orElseGet(LostItemStorage::new);
-	//- }
+
+	public static Optional<WanderingCollectorPlayerData> readLegacy(ValueInput parent) {
+		return parent.read(WanderingCollector.LOST_STACKS_KEY, LEGACY_CODEC);
+	}
 	//# else
-	//- public static LostItemStorage read(CompoundTag parent) {
-	//- 	List<ItemStack> stacks = null;
+	//- public static WanderingCollectorPlayerData readLegacy(CompoundTag parent) {
+	//- 	List<ItemStack> lostStacks = null;
 	//- 	if (parent.contains(WanderingCollector.LOST_STACKS_KEY)) {
 	//- 		if (parent.contains(WanderingCollector.LOST_STACKS_KEY, NbtType.LIST)) {
-	//- 			stacks = readStacksFrom(parent, WanderingCollector.LOST_STACKS_KEY);
+	//- 			lostStacks = readStacksFrom(parent, WanderingCollector.LOST_STACKS_KEY);
 	//- 		} else if (parent.contains(WanderingCollector.LOST_STACKS_KEY, NbtType.COMPOUND)) {
 	//- 			CompoundTag ownNbt = parent.getCompound(WanderingCollector.LOST_STACKS_KEY);
-	//- 			if (ownNbt.contains(WanderingCollector.LOST_STACKS_KEY, NbtType.LIST)) {
-	//- 				stacks = readStacksFrom(ownNbt, "Stacks");
+	//- 			if (ownNbt.contains("Stacks", NbtType.LIST)) {
+	//- 				lostStacks = readStacksFrom(ownNbt, "Stacks");
 	//- 			}
 	//- 		}
 	//- 	}
-	//- 	if (stacks == null) {
-	//- 		stacks = new ArrayList<>();
+	//- 	if (lostStacks == null) {
+	//- 		lostStacks = new ArrayList<>();
 	//- 	}
-	//- 	return new LostItemStorage(stacks);
+	//- 	return new WanderingCollectorPlayerData(lostStacks);
 	//- }
 
 	//- private static List<ItemStack> readStacksFrom(CompoundTag parent, String key) {
 	//- 	ListTag listNbt = parent.getList(key, NbtType.COMPOUND);
-	//- 	List<ItemStack> stacks = new ArrayList<>(listNbt.size());
+	//- 	List<ItemStack> lostStacks = new ArrayList<>(listNbt.size());
 	//- 	for (Tag stackNbt : listNbt) {
 	//- 		if (stackNbt instanceof CompoundTag) {
-	//- 			stacks.add(ItemStack.of((CompoundTag) stackNbt));
+	//- 			lostStacks.add(ItemStack.of((CompoundTag) stackNbt));
 	//- 		}
 	//- 	}
-	//- 	return stacks;
+	//- 	return lostStacks;
 	//- }
 	//# end
 
 	//# if MC_VERSION_NUMBER >= 12106
-	public void write(ValueOutput parent) {
-		parent.store(WanderingCollector.LOST_STACKS_KEY, CODEC, this);
+	public CompoundTag toNbt(HolderLookup.Provider lookup) {
+		return (CompoundTag) CODEC.encodeStart(
+				lookup.createSerializationContext(NbtOps.INSTANCE),
+				this
+		).getOrThrow();
 	}
-	//# elif MC_VERSION_NUMBER >= 12005
-	//- public void write(CompoundTag parent, HolderLookup.Provider lookup) {
-	//- 	parent.put(WanderingCollector.LOST_STACKS_KEY, CODEC.encodeStart(lookup.createSerializationContext(NbtOps.INSTANCE), this).result().orElseGet(CompoundTag::new));
-	//- }
 	//# else
 	//- public void write(CompoundTag parent) {
-	//- 	if (stacks.isEmpty()) {
+	//- 	if (lostStacks.isEmpty()) {
 	//- 		return;
 	//- 	}
 
@@ -121,7 +131,7 @@ public record LostItemStorage(List<ItemStack> stacks) {
 	//- 	parent.put(WanderingCollector.LOST_STACKS_KEY, ownNbt);
 
 	//- 	ListTag listNbt = new ListTag();
-	//- 	for (ItemStack stack : stacks) {
+	//- 	for (ItemStack stack : lostStacks) {
 	//- 		listNbt.add(stack.save(new CompoundTag()));
 	//- 	}
 	//- 	ownNbt.put("Stacks", listNbt);
@@ -129,7 +139,7 @@ public record LostItemStorage(List<ItemStack> stacks) {
 	//# end
 
 	public boolean isEmpty() {
-		return stacks.isEmpty();
+		return lostStacks.isEmpty();
 	}
 
 	public void add(ItemStack newStack) {
@@ -137,17 +147,17 @@ public record LostItemStorage(List<ItemStack> stacks) {
 			return;
 		}
 
-		if (stacks.size() >= WanderingCollector.config.maxLostStackAmount) {
-			stacks.remove(0);
+		if (lostStacks.size() >= WanderingCollector.config.maxLostStackAmount) {
+			lostStacks.remove(0);
 		}
-		stacks.add(newStack);
+		lostStacks.add(newStack);
 	}
 
 	private boolean tryCombine(ItemStack newStack) {
 		int requiredSpace = newStack.getCount();
 		int space = 0;
 		List<ItemStack> equalStacks = new ArrayList<>();
-		for (ItemStack stack : stacks) {
+		for (ItemStack stack : lostStacks) {
 			//# if MC_VERSION_NUMBER >= 12005
 			if (ItemStack.isSameItemSameComponents(stack, newStack)) {
 			//# else
@@ -178,30 +188,30 @@ public record LostItemStorage(List<ItemStack> stacks) {
 	}
 
 	public Collection<ItemStack> poll(int stackCount) {
-		stackCount = Math.min(stackCount, stacks.size());
+		stackCount = Math.min(stackCount, lostStacks.size());
 		List<ItemStack> result = new ArrayList<>(stackCount);
 		switch (WanderingCollector.config.offerCreation) {
 			case NEWEST: {
-				List<ItemStack> range = stacks.subList(stacks.size() - stackCount, stacks.size());
+				List<ItemStack> range = lostStacks.subList(lostStacks.size() - stackCount, lostStacks.size());
 				result.addAll(range);
 				range.clear();
 				break;
 			}
 			case OLDEST: {
-				List<ItemStack> range = stacks.subList(0, stackCount);
+				List<ItemStack> range = lostStacks.subList(0, stackCount);
 				result.addAll(range);
 				range.clear();
 				break;
 			}
 			case RANDOM:
 				for (int i = 0; i < stackCount; i++) {
-					int randIndex = RANDOM.nextInt(stacks.size());
-					ItemStack stack = stacks.get(randIndex);
+					int randIndex = RANDOM.nextInt(lostStacks.size());
+					ItemStack stack = lostStacks.get(randIndex);
 					if (stack.getCount() > stack.getMaxStackSize()) {
 						result.add(stack.split(stack.getMaxStackSize()));
 					} else {
 						result.add(stack);
-						stacks.remove(randIndex);
+						lostStacks.remove(randIndex);
 					}
 				}
 				break;

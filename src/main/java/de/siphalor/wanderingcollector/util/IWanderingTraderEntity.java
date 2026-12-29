@@ -19,10 +19,10 @@ package de.siphalor.wanderingcollector.util;
 
 import java.util.List;
 
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.trading.MerchantOffer;
 //- import net.minecraft.world.item.trading.MerchantOffers;
 
 public interface IWanderingTraderEntity {
-	List<MerchantOffer> wandering_collector$getPlayerSpecificOffers(Player playerEntity);
+	List<MerchantOffer> wanderingCollector$getPlayerSpecificOffers(ServerPlayer playerEntity);
 }

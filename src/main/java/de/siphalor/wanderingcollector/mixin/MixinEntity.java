@@ -32,7 +32,7 @@ public class MixinEntity {
 	public void onVoidRemove(CallbackInfo ci) {
 		//noinspection ConstantConditions
 		if ((Object) this instanceof ItemEntity) {
-			WanderingCollector.addStackToThrower((ItemEntity)(Object) this);
+			WanderingCollector.addStackToOwner((ItemEntity)(Object) this);
 		}
 	}
 }

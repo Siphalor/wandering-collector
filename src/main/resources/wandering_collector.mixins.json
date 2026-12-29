@@ -9,6 +9,7 @@
 		"MixinMerchantEntity",
 		"MixinMerchantInventory",
 		"MixinMerchantScreenHandler",
+		"MixinMinecraftServer",
 		"MixinServerPlayerEntity",
 		"MixinWanderingTraderEntity"
 	],

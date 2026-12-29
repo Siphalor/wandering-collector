@@ -28,9 +28,10 @@ import de.siphalor.tweed5.serde.hjson.HjsonWriter;
 import de.siphalor.tweed5.weaver.pojo.api.TweedPojoWeaver;
 import de.siphalor.wanderingcollector.config.ItemIdRegistryValidator;
 import de.siphalor.wanderingcollector.config.WCConfig;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerData;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerStorage;
 import de.siphalor.wanderingcollector.util.IItemEntity;
-import de.siphalor.wanderingcollector.util.IServerPlayerEntity;
-import java.util.UUID;
+import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -42,8 +43,8 @@ import org.jetbrains.annotations.NotNull;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 //- import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 
@@ -108,23 +109,23 @@ public class WanderingCollector implements ModInitializer {
     }
 
 
-	public static void addStackToThrower(ItemEntity item) {
-		if (config.maxLostStackAmount <= 0 || item.getItem().is(DENY_TAG)) {
+	public static void addStackToOwner(ItemEntity item) {
+		MinecraftServer server = item.level().getServer();
+		if (server == null) {
+			return;
+		} else if (config.maxLostStackAmount <= 0 || item.getItem().is(DENY_TAG)) {
 			return;
 		}
 
-		Entity theFormerOwner = null;
-		if (config.includeDroppedStacks) {
-			theFormerOwner = item.getOwner();
-		}
-		if (theFormerOwner == null && item instanceof IItemEntity) {
-			UUID ownerUuid = ((IItemEntity) item).wanderingCollector$getFormerOwner();
-            if (ownerUuid != null) {
-                theFormerOwner = item.level().getPlayerByUUID(ownerUuid);
-            }
-		}
-		if (theFormerOwner instanceof IServerPlayerEntity) {
-            ((IServerPlayerEntity) theFormerOwner).wandering_collector$getLostItemStorage().add(item.getItem());
-		}
+		Optional.ofNullable(((IItemEntity) item).wanderingCollector$getExplicitThrower())
+				.filter(uuid -> config.includeDroppedStacks)
+				.or(() -> Optional.ofNullable(((IItemEntity) item).wanderingCollector$getTargettedPlayer()))
+				.or(() -> Optional.ofNullable(((IItemEntity) item).wanderingCollector$getFormerOwner()))
+				.ifPresent(ownerUuid -> {
+					var playerStorage = WanderingCollectorPlayerStorage.get(server);
+					var data = playerStorage.get(ownerUuid).orElseGet(WanderingCollectorPlayerData::new);
+					data.add(item.getItem());
+					playerStorage.save(ownerUuid, data);
+				});
 	}
 }

@@ -24,8 +24,8 @@ import de.siphalor.tweed5.weaver.pojoext.attributes.api.Attribute;
 import de.siphalor.tweed5.weaver.pojoext.serde.api.EntryReadWriteConfig;
 import de.siphalor.tweed5.weaver.pojoext.validation.api.Validator;
 import de.siphalor.tweed5.weaver.pojoext.validation.api.validators.WeavableNumberRangeValidator;
-import de.siphalor.wanderingcollector.LostItemStorage;
 import de.siphalor.wanderingcollector.WanderingCollector;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerData;
 import de.siphalor.wanderingcollector.util.Utils;
 import java.util.Random;
 import org.apache.logging.log4j.Level;
@@ -49,7 +49,7 @@ public class WCConfig {
 	@Validator(value = WeavableNumberRangeValidator.class, config = "0=..")
 	public int maxLostStackAmount = 64;
 
-	public LostItemStorage.PollMode offerCreation = LostItemStorage.PollMode.RANDOM;
+	public WanderingCollectorPlayerData.PollMode offerCreation = WanderingCollectorPlayerData.PollMode.RANDOM;
 
 	public boolean combineLostStacks = true;
 

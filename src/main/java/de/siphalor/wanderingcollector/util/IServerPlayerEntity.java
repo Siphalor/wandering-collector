@@ -17,8 +17,8 @@
 
 package de.siphalor.wanderingcollector.util;
 
-import de.siphalor.wanderingcollector.LostItemStorage;
+import de.siphalor.wanderingcollector.data.WanderingCollectorPlayerData;
 
 public interface IServerPlayerEntity {
-	LostItemStorage wandering_collector$getLostItemStorage();
+	WanderingCollectorPlayerData wanderingCollector$getPlayerData();
 }

@@ -111,17 +111,32 @@ tasks.test {
 	useJUnitPlatform()
 }
 
-val jcyo = tasks.register<JcyoTask>("jcyo") {
-	inputDirectory = file("src/main/java")
-	variables = smcmtk.mcProps.map { properties ->
-		properties.filterKeys { it.startsWith("preprocessor.") }
-			.mapKeys { (key, _) -> key.substring("preprocessor.".length) }
-	}
-	importOrder = listOf("", "net.minecraft", "\\#")
+val jcyo = tasks.register("jcyo") {
+	description = "Run all JCYO tasks"
+	dependsOn(tasks.withType<JcyoTask>())
 }
 
+fun registerJcyoTask(dir: String): TaskProvider<JcyoTask> {
+	return tasks.register<JcyoTask>("${dir}Jcyo") {
+		description = "Run JCYO preprocessor for $dir"
+
+		inputDirectory = file("src/$dir/java")
+		variables = smcmtk.mcProps.map { properties ->
+			properties.filterKeys { it.startsWith("preprocessor.") }
+				.mapKeys { (key, _) -> key.substring("preprocessor.".length) }
+		}
+		importOrder = listOf("", "net.minecraft", "\\#")
+	}
+}
+val mainJcyo = registerJcyoTask("main")
+val testJcyo = registerJcyoTask("test")
+
 tasks.compileJava {
-	dependsOn(jcyo)
+	dependsOn(mainJcyo)
+}
+
+tasks.compileTestJava {
+	dependsOn(testJcyo)
 }
 
 tasks.jar {

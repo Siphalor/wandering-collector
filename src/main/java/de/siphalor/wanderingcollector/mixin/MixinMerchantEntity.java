@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -21,9 +22,9 @@ public interface MixinMerchantEntity {
 			MerchantOffers offers,
 			Player player
 	) {
-		if (this instanceof IWanderingTraderEntity) {
+		if (this instanceof IWanderingTraderEntity && player instanceof ServerPlayer) {
 			List<MerchantOffer> playerSpecificOffers
-					= ((IWanderingTraderEntity) this).wandering_collector$getPlayerSpecificOffers(player);
+					= ((IWanderingTraderEntity) this).wanderingCollector$getPlayerSpecificOffers((ServerPlayer) player);
 			if (!playerSpecificOffers.isEmpty()) {
 				offers = offers.copy();
 				offers.addAll(playerSpecificOffers);
